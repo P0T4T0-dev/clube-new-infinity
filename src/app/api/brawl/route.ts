@@ -10,7 +10,8 @@ export async function GET(request: Request) {
   }
 
   const cleanTag = tag.startsWith('#') ? tag.toUpperCase() : '#' + tag.toUpperCase();
-  const url = 'https://api.brawlstars.com/v1/' + type + '/' + encodeURIComponent(cleanTag);
+  const url = 'https://royaleapi.dev' + type + '/' + encodeURIComponent(cleanTag);
+
 
   try {
     const res = await fetch(url, {
