@@ -357,14 +357,14 @@ export default function Home() {
                   <div className="bg-[#070312] p-3 rounded-xl border border-purple-500/20 flex flex-col items-center justify-center">
                     <p className="text-[11px] text-purple-300/70">Rank Atual</p>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <img src={`${cdnBase}/ranked/ranks/${jogadorBuscado.rankAtual?.badgeId || 58000000}.png`} alt="Elo" className="w-6 h-6 object-contain" />
+                      <img src={`${cdnBase}/ranked/tiered/${jogadorBuscado.rankAtual?.badgeId || 58000000}.png`} alt="Elo" className="w-6 h-6 object-contain" />
                       <p className="text-xs sm:text-sm font-extrabold text-fuchsia-400">{jogadorBuscado.rankAtual?.label}</p>
                     </div>
                   </div>
                   <div className="bg-[#070312] p-3 rounded-xl border border-purple-500/20 flex flex-col items-center justify-center">
                     <p className="text-[11px] text-purple-300/70">Rank Máximo</p>
                     <div className="flex items-center gap-1.5 mt-0.5">
-                      <img src={`${cdnBase}/ranked/ranks/${jogadorBuscado.rankMax?.badgeId || 58000000}.png`} alt="Elo Máximo" className="w-6 h-6 object-contain" />
+                      <img src={`${cdnBase}/ranked/tiered/${jogadorBuscado.rankMax?.badgeId || 58000000}.png`} alt="Elo Máximo" className="w-6 h-6 object-contain" />
                       <p className="text-xs sm:text-sm font-extrabold text-amber-300">{jogadorBuscado.rankMax?.label}</p>
                     </div>
                   </div>
