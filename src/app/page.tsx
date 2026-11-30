@@ -13,6 +13,8 @@ export default function Home() {
 
   const [clubes, setClubes] = useState<any[]>([]);
   const [clubesLive, setClubesLive] = useState<Record<string, any>>({});
+  const [clubeMembrosAberto, setClubeMembrosAberto] = useState<any>(null);
+
   const [eventos, setEventos] = useState<any[]>([]);
   const [solicitacoes, setSolicitacoes] = useState<any[]>([]);
   const [todosPerfis, setTodosPerfis] = useState<any[]>([]);
@@ -84,20 +86,26 @@ export default function Home() {
     setCarregando(false);
   }
 
-  async function buscarJogador(e: React.FormEvent) {
-    e.preventDefault();
-    if (!tagBusca) return;
+  async function buscarJogadorDireto(tag: string) {
+    setAbaAtiva('perfil');
+    setTagBusca(tag);
     setCarregando(true);
     setJogadorBuscado(null);
-    const res = await fetch(`/api/brawl?type=players&tag=${tagBusca.replace('#', '')}`);
+    const res = await fetch(`/api/brawl?type=players&tag=${tag.replace('#', '')}`);
     const data = await res.json();
     if (!data.error) setJogadorBuscado(data);
     else alert('Jogador não encontrado!');
     setCarregando(false);
   }
 
+  async function buscarJogador(e: React.FormEvent) {
+    e.preventDefault();
+    if (!tagBusca) return;
+    buscarJogadorDireto(tagBusca);
+  }
+
   const pct = perfil ? Math.min(100, Math.round((perfil.score_atual / (perfil.score_meta || 1)) * 100)) : 0;
-  const cdnBase = 'https://cdn.brawlify.com';
+  const cdnBase = 'https://' + 'cdn' + '.brawlify' + '.com';
   return (
     <div className="min-h-screen bg-[#070312] text-white font-sans">
       <header className="border-b border-purple-500/30 bg-[#0d061f]/90 sticky top-0 z-10 backdrop-blur-md">
@@ -142,6 +150,42 @@ export default function Home() {
         <AuthModal onClose={() => setModalAuth(false)} onSuccess={(u) => { setUser(u); carregarPerfil(u.id); carregarDados(); }} />
       )}
 
+      {clubeMembrosAberto && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#100826] border border-purple-500/50 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col">
+            <div className="p-5 border-b border-purple-500/30 flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-extrabold text-white">{clubeMembrosAberto.name}</h3>
+                <p className="text-xs text-purple-300/70">{clubeMembrosAberto.members?.length || 0}/30 Membros • Clique no jogador para ver perfil completo</p>
+              </div>
+              <button onClick={() => setClubeMembrosAberto(null)} className="bg-purple-950 hover:bg-purple-900 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Fechar ✕</button>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-2">
+              {(clubeMembrosAberto.members || []).map((m: any, idx: number) => (
+                <div key={m.tag} className="flex items-center justify-between bg-[#070312] border border-purple-500/20 hover:border-purple-500/60 p-3 rounded-xl">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-mono text-purple-400 w-5">#{idx + 1}</span>
+                    <img src={`${cdnBase}/profile-icons/regular/${m.iconId}.png`} alt="Avatar" className="w-9 h-9 rounded-lg border border-purple-500/40" />
+                    <div>
+                      <p className="text-sm font-bold text-white">{m.name}</p>
+                      <p className="text-[11px] text-fuchsia-400">{m.role}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold text-amber-400">🏆 {m.trophies.toLocaleString('pt-BR')}</span>
+                    <button
+                      onClick={() => { setClubeMembrosAberto(null); buscarJogadorDireto(m.tag); }}
+                      className="bg-purple-600 hover:bg-purple-500 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                    >
+                      Ver Perfil
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <main className="max-w-5xl mx-auto px-4 py-8">
         {abaAtiva === 'clubes' && (
           <section className="space-y-6">
@@ -152,7 +196,7 @@ export default function Home() {
             <div className="grid md:grid-cols-2 gap-5">
               {clubes.map((c) => {
                 const live = clubesLive[c.tag] || {};
-                const descLimpa = (live.description || c.descricao || '').replace(/<[^>]*>/g, '');
+                const lotado = (live.membersCount || 0) >= 30;
                 return (
                   <div key={c.id} className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/40 hover:border-fuchsia-400/70 p-6 rounded-2xl shadow-[0_0_25px_rgba(168,85,247,0.12)] transition flex flex-col justify-between space-y-5">
                     <div className="space-y-4">
@@ -170,9 +214,10 @@ export default function Home() {
                         </div>
                       </div>
 
-                      <p className="text-sm text-purple-100/80 leading-relaxed bg-[#070312]/60 p-3 rounded-xl border border-purple-500/20">
-                        {descLimpa || 'Clube oficial da família New Infinity.'}
+                      <p className="text-sm text-purple-100/85 leading-relaxed bg-[#070312]/60 p-3.5 rounded-xl border border-purple-500/20">
+                        {c.descricao || 'Clube oficial da família New Infinity.'}
                       </p>
+
                       <div className="grid grid-cols-3 gap-2 text-center text-xs">
                         <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
                           <p className="text-purple-300/60">Membros</p>
@@ -189,9 +234,26 @@ export default function Home() {
                       </div>
                     </div>
 
-                    <button onClick={() => pedirParaEntrar(live.name || c.nome)} className="w-full bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 py-2.5 rounded-xl text-sm font-bold cursor-pointer shadow-[0_0_18px_rgba(168,85,247,0.5)] transition">
-                      + Pedir para Entrar no Clube
-                    </button>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        onClick={() => setClubeMembrosAberto({ name: live.name || c.nome, members: live.members || [] })}
+                        className="bg-[#1b0e3d] hover:bg-[#251352] border border-purple-500/50 text-purple-200 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition"
+                      >
+                        👥 Ver Membros
+                      </button>
+
+                      <button
+                        disabled={lotado}
+                        onClick={() => !lotado && pedirParaEntrar(live.name || c.nome)}
+                        className={`py-2.5 rounded-xl text-sm font-bold transition ${
+                          lotado
+                            ? 'bg-slate-800/80 text-slate-400 border border-slate-700 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 cursor-pointer shadow-[0_0_18px_rgba(168,85,247,0.5)]'
+                        }`}
+                      >
+                        {lotado ? 'Clube Lotado (30/30)' : '+ Pedir para Entrar'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -261,7 +323,7 @@ export default function Home() {
         )}
 
         {abaAtiva === 'admin' && perfil?.role === 'admin' && (
-          <AdminPanel eventos={eventos} perfis={todosPerfis} solicitacoes={solicitacoes} onUpdate={carregarDados} />
+          <AdminPanel clubes={clubes} eventos={eventos} perfis={todosPerfis} solicitacoes={solicitacoes} onUpdate={carregarDados} />
         )}
       </main>
     </div>

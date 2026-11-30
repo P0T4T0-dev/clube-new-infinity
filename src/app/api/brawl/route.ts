@@ -26,20 +26,28 @@ export async function GET(request: Request) {
     const r = raw.result;
     if (type === 'clubs') {
       const c = r.alliance || r;
-      const members = Array.isArray(c.members) ? c.members : [];
-      const president = members.find((m: any) => m.role === 'president' || m.role === 2);
-      const rawDesc = (c.description || '').replace(/<[^>]*>/g, '');
-      const badgeId = c.badge || c.badge_id || 8000000;
+      const rawMembers = Array.isArray(c.members) ? c.members : [];
+      const president = rawMembers.find((m: any) => m.role === 'president' || m.role === 2);
+
+      const members = rawMembers
+        .map((m: any) => ({
+          tag: m.tag,
+          name: m.name,
+          role: m.role === 'president' || m.role === 2 ? 'Presidente' : m.role === 'vicePresident' || m.role === 4 ? 'Vice-Presidente' : m.role === 'senior' || m.role === 3 ? 'Veterano' : 'Membro',
+          trophies: m.trophies || 0,
+          iconId: m.profile_avatar || m.icon?.id || 28000000,
+        }))
+        .sort((a: any, b: any) => b.trophies - a.trophies);
 
       return NextResponse.json({
         tag: c.tag || '#' + cleanTag,
         name: c.name || 'Clube ' + cleanTag,
-        description: rawDesc,
         requiredTrophies: c.required_trophies || 0,
         trophies: c.trophies || 0,
-        badgeId,
+        badgeId: c.badge || c.badge_id || 8000000,
         membersCount: members.length || c.members_count || c.member_count || 0,
         presidentName: president?.name || 'Dona do Clube',
+        members,
       });
     }
 

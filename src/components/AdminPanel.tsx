@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 
-export function AdminPanel({ eventos, perfis, solicitacoes, onUpdate }: any) {
+export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: any) {
   const [tagClube, setTagClube] = useState('');
   const [descClube, setDescClube] = useState('');
   const [minTrofeus, setMinTrofeus] = useState('0');
@@ -18,13 +18,20 @@ export function AdminPanel({ eventos, perfis, solicitacoes, onUpdate }: any) {
     await supabase.from('clubes').insert({
       tag: data.tag,
       nome: data.name,
-      descricao: descClube || data.description,
+      descricao: descClube || 'Clube oficial da família New Infinity.',
       min_trofeus: Number(minTrofeus) || data.requiredTrophies,
     });
     setTagClube('');
     setDescClube('');
     onUpdate();
     alert('Clube salvo!');
+  }
+
+  async function editarDescricaoClube(id: string, atual: string) {
+    const nova = prompt('Nova descrição para o card do clube:', atual);
+    if (nova === null) return;
+    await supabase.from('clubes').update({ descricao: nova }).eq('id', id);
+    onUpdate();
   }
 
   async function criarEvento(e: React.FormEvent) {
@@ -54,13 +61,29 @@ export function AdminPanel({ eventos, perfis, solicitacoes, onUpdate }: any) {
     <section className="space-y-6">
       <h2 className="text-2xl font-bold text-fuchsia-400">Painel da Presidente</h2>
 
-      <form onSubmit={adicionarClube} className="bg-[#100826] border border-purple-500/40 p-5 rounded-xl space-y-3 max-w-lg">
-        <h3 className="font-bold">Vincular Clube pela TAG</h3>
-        <input type="text" required placeholder="TAG do Clube (ex: #2ABC)" value={tagClube} onChange={(e) => setTagClube(e.target.value)} className="w-full bg-[#070312] border border-purple-500/40 rounded-lg px-3 py-2 uppercase" />
-        <input type="text" placeholder="Descrição (opcional)" value={descClube} onChange={(e) => setDescClube(e.target.value)} className="w-full bg-[#070312] border border-purple-500/40 rounded-lg px-3 py-2" />
-        <input type="number" placeholder="Mínimo de troféus" value={minTrofeus} onChange={(e) => setMinTrofeus(e.target.value)} className="w-full bg-[#070312] border border-purple-500/40 rounded-lg px-3 py-2" />
-        <button type="submit" className="bg-purple-600 px-4 py-2 rounded-lg font-bold text-sm cursor-pointer">Salvar Clube</button>
-      </form>
+      <div className="bg-[#100826] border border-purple-500/40 p-5 rounded-xl space-y-4">
+        <h3 className="font-bold">Gerenciar Clubes</h3>
+        <form onSubmit={adicionarClube} className="grid sm:grid-cols-3 gap-2">
+          <input type="text" required placeholder="TAG do Clube (ex: #82GCY0VCL)" value={tagClube} onChange={(e) => setTagClube(e.target.value)} className="bg-[#070312] border border-purple-500/40 rounded-lg px-3 py-2 uppercase" />
+          <input type="text" required placeholder="Sua descrição personalizada" value={descClube} onChange={(e) => setDescClube(e.target.value)} className="bg-[#070312] border border-purple-500/40 rounded-lg px-3 py-2" />
+          <div className="flex gap-2">
+            <input type="number" placeholder="Mín. troféus" value={minTrofeus} onChange={(e) => setMinTrofeus(e.target.value)} className="bg-[#070312] border border-purple-500/40 rounded-lg px-3 py-2 w-full" />
+            <button type="submit" className="bg-purple-600 px-4 py-2 rounded-lg font-bold text-sm cursor-pointer shrink-0">Salvar</button>
+          </div>
+        </form>
+
+        {(clubes || []).map((c: any) => (
+          <div key={c.id} className="flex flex-wrap justify-between items-center gap-2 bg-[#070312] p-3 rounded-lg text-sm">
+            <div>
+              <p className="font-bold text-fuchsia-400">{c.nome} ({c.tag})</p>
+              <p className="text-xs text-purple-200/70 mt-0.5">{c.descricao}</p>
+            </div>
+            <button onClick={() => editarDescricaoClube(c.id, c.descricao)} className="bg-purple-600/30 border border-purple-500/50 text-purple-200 px-3 py-1 rounded text-xs font-bold cursor-pointer">
+              Editar Descrição
+            </button>
+          </div>
+        ))}
+      </div>
 
       <div className="bg-[#100826] border border-purple-500/40 p-5 rounded-xl space-y-3">
         <h3 className="font-bold">Eventos</h3>
