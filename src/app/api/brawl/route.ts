@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       const members = Array.isArray(c.members) ? c.members : [];
       const president = members.find((m: any) => m.role === 'president' || m.role === 2);
       const rawDesc = (c.description || '').replace(/<[^>]*>/g, '');
-      const badgeId = c.badge?.id || c.badge_id || c.badgeId || c.icon?.id || 8000000;
+      const badgeId = c.badge || c.badge_id || 8000000;
 
       return NextResponse.json({
         tag: c.tag || '#' + cleanTag,
@@ -38,14 +38,14 @@ export async function GET(request: Request) {
         requiredTrophies: c.required_trophies || 0,
         trophies: c.trophies || 0,
         badgeId,
-        membersCount: members.length || c.members_count || 0,
+        membersCount: members.length || c.members_count || c.member_count || 0,
         presidentName: president?.name || 'Dona do Clube',
       });
     }
 
     const stats = Array.isArray(r.stats) ? r.stats : [];
     const getStat = (id: number) => stats.find((s: any) => s.id === id)?.value || 0;
-    const iconId = r.icon?.id || r.profile_icon?.id || r.profile_icon || r.iconId || 28000000;
+    const iconId = r.profile_avatar || r.profile_icon || 28000000;
 
     return NextResponse.json({
       tag: r.tag,
