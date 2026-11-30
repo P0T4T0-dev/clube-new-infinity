@@ -23,14 +23,27 @@ export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: 
     });
     setTagClube('');
     setDescClube('');
+    setMinTrofeus('0');
     onUpdate();
     alert('Clube salvo!');
   }
 
-  async function editarDescricaoClube(id: string, atual: string) {
-    const nova = prompt('Nova descrição para o card do clube:', atual);
-    if (nova === null) return;
-    await supabase.from('clubes').update({ descricao: nova }).eq('id', id);
+  async function editarClube(c: any) {
+    const novaDesc = prompt('Nova descrição para o card do clube:', c.descricao);
+    if (novaDesc === null) return;
+    const novosTrofeus = prompt('Troféus mínimos necessários:', String(c.min_trofeus));
+    if (novosTrofeus === null) return;
+
+    await supabase.from('clubes').update({
+      descricao: novaDesc,
+      min_trofeus: Number(novosTrofeus) || 0,
+    }).eq('id', c.id);
+    onUpdate();
+  }
+
+  async function excluirClube(id: string, nome: string) {
+    if (!confirm(`Tem certeza que deseja excluir o clube ${nome}?`)) return;
+    await supabase.from('clubes').delete().eq('id', id);
     onUpdate();
   }
 
@@ -73,14 +86,19 @@ export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: 
         </form>
 
         {(clubes || []).map((c: any) => (
-          <div key={c.id} className="flex flex-wrap justify-between items-center gap-2 bg-[#070312] p-3 rounded-lg text-sm">
+          <div key={c.id} className="flex flex-wrap justify-between items-center gap-2 bg-[#070312] p-3.5 rounded-lg text-sm">
             <div>
-              <p className="font-bold text-fuchsia-400">{c.nome} ({c.tag})</p>
+              <p className="font-bold text-fuchsia-400">{c.nome} ({c.tag}) • 🏆 {c.min_trofeus?.toLocaleString('pt-BR')}</p>
               <p className="text-xs text-purple-200/70 mt-0.5">{c.descricao}</p>
             </div>
-            <button onClick={() => editarDescricaoClube(c.id, c.descricao)} className="bg-purple-600/30 border border-purple-500/50 text-purple-200 px-3 py-1 rounded text-xs font-bold cursor-pointer">
-              Editar Descrição
-            </button>
+            <div className="flex gap-2">
+              <button onClick={() => editarClube(c)} className="bg-purple-600/30 border border-purple-500/50 text-purple-200 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                Editar
+              </button>
+              <button onClick={() => excluirClube(c.id, c.nome)} className="bg-red-600/30 border border-red-500/50 text-red-300 hover:bg-red-600/50 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                Excluir
+              </button>
+            </div>
           </div>
         ))}
       </div>
