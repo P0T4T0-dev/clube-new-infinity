@@ -105,7 +105,7 @@ export default function Home() {
   }
 
   const pct = perfil ? Math.min(100, Math.round((perfil.score_atual / (perfil.score_meta || 1)) * 100)) : 0;
-  const cdnBase = 'https://' + 'cdn' + '.brawlify' + '.com';
+  const cdnBase = 'https://cdn.brawlify.com';
   return (
     <div className="min-h-screen bg-[#070312] text-white font-sans">
       <header className="border-b border-purple-500/30 bg-[#0d061f]/90 sticky top-0 z-10 backdrop-blur-md">
