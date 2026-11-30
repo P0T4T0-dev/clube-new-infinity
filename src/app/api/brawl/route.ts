@@ -13,7 +13,7 @@ export async function GET(request: Request) {
 
   try {
     const base = ['https:/', 'api.rnt.dev'].join('/');
-    const path = type === 'clubs' ? '/alliances/tag/' : '/profile?tag=';
+    const path = type === 'clubs' ? '/alliances?tag=' : '/profile?tag=';
     const targetUrl = base + path + cleanTag;
 
     const res = await fetch(targetUrl, { cache: 'no-store' });
