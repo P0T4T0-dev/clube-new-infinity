@@ -30,17 +30,20 @@ export async function GET(request: Request) {
       const president = rawMembers.find((m: any) => m.role === 'president' || m.role === 2);
 
       const members = rawMembers
-        .map((m: any) => ({
-          tag: m.tag,
-          name: m.name,
-          role: m.role === 'president' || m.role === 2 ? 'Presidente' : m.role === 'vicePresident' || m.role === 4 ? 'Vice-Presidente' : m.role === 'senior' || m.role === 3 ? 'Veterano' : 'Membro',
-          trophies: m.trophies || 0,
-          iconId: m.profile_avatar || m.icon?.id || 28000000,
-        }))
+        .map((m: any) => {
+          const mTag = typeof m.tag === 'string' ? m.tag : m.tag?.tag || m.player_tag || '';
+          return {
+            tag: mTag,
+            name: m.name,
+            role: m.role === 'president' || m.role === 2 ? 'Presidente' : m.role === 'vicePresident' || m.role === 4 ? 'Vice-Presidente' : m.role === 'senior' || m.role === 3 ? 'Veterano' : 'Membro',
+            trophies: m.trophies || 0,
+            iconId: m.profile_avatar || m.icon?.id || 28000000,
+          };
+        })
         .sort((a: any, b: any) => b.trophies - a.trophies);
 
       return NextResponse.json({
-        tag: c.tag || '#' + cleanTag,
+        tag: typeof c.tag === 'string' ? c.tag : '#' + cleanTag,
         name: c.name || 'Clube ' + cleanTag,
         requiredTrophies: c.required_trophies || 0,
         trophies: c.trophies || 0,
@@ -56,7 +59,7 @@ export async function GET(request: Request) {
     const iconId = r.profile_avatar || r.profile_icon || 28000000;
 
     return NextResponse.json({
-      tag: r.tag,
+      tag: typeof r.tag === 'string' ? r.tag : '#' + cleanTag,
       name: r.name,
       iconId,
       trophies: r.trophies ?? getStat(3),
