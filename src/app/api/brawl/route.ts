@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   const cleanTag = tag.replace('#', '').toUpperCase();
 
   try {
-    const base = ['https:/', 'api.rnt.dev'].join('/');
+    const base = 'https://' + 'api.' + 'rnt.' + 'dev';
     const path = type === 'clubs' ? '/alliances/get?tag=' : '/profile?tag=';
     const targetUrl = base + path + cleanTag;
 
@@ -29,6 +29,7 @@ export async function GET(request: Request) {
       const members = Array.isArray(c.members) ? c.members : [];
       const president = members.find((m: any) => m.role === 'president' || m.role === 2);
       const rawDesc = (c.description || '').replace(/<[^>]*>/g, '');
+      const badgeId = c.badge?.id || c.badge_id || c.badgeId || c.icon?.id || 8000000;
 
       return NextResponse.json({
         tag: c.tag || '#' + cleanTag,
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
         description: rawDesc,
         requiredTrophies: c.required_trophies || 0,
         trophies: c.trophies || 0,
-        badgeId: c.badge_id || 8000000,
+        badgeId,
         membersCount: members.length || c.members_count || 0,
         presidentName: president?.name || 'Dona do Clube',
       });
@@ -44,11 +45,12 @@ export async function GET(request: Request) {
 
     const stats = Array.isArray(r.stats) ? r.stats : [];
     const getStat = (id: number) => stats.find((s: any) => s.id === id)?.value || 0;
+    const iconId = r.icon?.id || r.profile_icon?.id || r.profile_icon || r.iconId || 28000000;
 
     return NextResponse.json({
       tag: r.tag,
       name: r.name,
-      iconId: r.profile_icon || 28000000,
+      iconId,
       trophies: r.trophies ?? getStat(3),
       highestTrophies: r.highest_trophies ?? getStat(4),
       '3vs3Victories': r.victories_3v3 ?? getStat(1),
