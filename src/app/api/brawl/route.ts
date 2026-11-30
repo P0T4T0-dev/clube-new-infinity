@@ -25,11 +25,12 @@ export async function GET(request: Request) {
 
     const r = raw.result;
     if (type === 'clubs') {
+      const c = r.alliance || r;
       return NextResponse.json({
-        tag: r.tag,
-        name: r.name,
-        description: r.description || '',
-        requiredTrophies: r.required_trophies || 0,
+        tag: c.tag || '#' + cleanTag,
+        name: c.name || 'Clube ' + cleanTag,
+        description: c.description || '',
+        requiredTrophies: c.required_trophies || 0,
       });
     }
 
