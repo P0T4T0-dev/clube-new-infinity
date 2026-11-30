@@ -33,12 +33,15 @@ export async function GET(request: Request) {
       });
     }
 
+    const stats = Array.isArray(r.stats) ? r.stats : [];
+    const getStat = (id: number) => stats.find((s: any) => s.id === id)?.value || 0;
+
     return NextResponse.json({
       tag: r.tag,
       name: r.name,
-      trophies: r.trophies,
-      highestTrophies: r.highest_trophies,
-      '3vs3Victories': r.victories_3v3 || 0,
+      trophies: r.trophies ?? getStat(3),
+      highestTrophies: r.highest_trophies ?? getStat(4),
+      '3vs3Victories': r.victories_3v3 ?? getStat(1),
       club: r.alliance ? { name: r.alliance.name, tag: r.alliance.tag } : null,
       brawlers: r.brawlers || [],
     });
