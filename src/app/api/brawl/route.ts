@@ -26,11 +26,19 @@ export async function GET(request: Request) {
     const r = raw.result;
     if (type === 'clubs') {
       const c = r.alliance || r;
+      const members = Array.isArray(c.members) ? c.members : [];
+      const president = members.find((m: any) => m.role === 'president' || m.role === 2);
+      const rawDesc = (c.description || '').replace(/<[^>]*>/g, '');
+
       return NextResponse.json({
         tag: c.tag || '#' + cleanTag,
         name: c.name || 'Clube ' + cleanTag,
-        description: c.description || '',
+        description: rawDesc,
         requiredTrophies: c.required_trophies || 0,
+        trophies: c.trophies || 0,
+        badgeId: c.badge_id || 8000000,
+        membersCount: members.length || c.members_count || 0,
+        presidentName: president?.name || 'Dona do Clube',
       });
     }
 
@@ -40,6 +48,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       tag: r.tag,
       name: r.name,
+      iconId: r.profile_icon || 28000000,
       trophies: r.trophies ?? getStat(3),
       highestTrophies: r.highest_trophies ?? getStat(4),
       '3vs3Victories': r.victories_3v3 ?? getStat(1),

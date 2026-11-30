@@ -4,14 +4,15 @@ import { supabase } from '@/lib/supabase';
 import { AuthModal } from '../components/AuthModal';
 import { AdminPanel } from '../components/AdminPanel';
 
-
 export default function Home() {
   const [abaAtiva, setAbaAtiva] = useState<'clubes' | 'eventos' | 'score' | 'perfil' | 'admin'>('clubes');
   const [user, setUser] = useState<any>(null);
   const [perfil, setPerfil] = useState<any>(null);
+  const [iconId, setIconId] = useState<number>(28000000);
   const [modalAuth, setModalAuth] = useState(false);
 
   const [clubes, setClubes] = useState<any[]>([]);
+  const [clubesLive, setClubesLive] = useState<Record<string, any>>({});
   const [eventos, setEventos] = useState<any[]>([]);
   const [solicitacoes, setSolicitacoes] = useState<any[]>([]);
   const [todosPerfis, setTodosPerfis] = useState<any[]>([]);
@@ -32,7 +33,12 @@ export default function Home() {
 
   async function carregarPerfil(userId: string) {
     const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
-    if (data) setPerfil(data);
+    if (data) {
+      setPerfil(data);
+      const res = await fetch(`/api/brawl?type=players&tag=${data.player_tag.replace('#', '')}`);
+      const bData = await res.json();
+      if (bData.iconId) setIconId(bData.iconId);
+    }
   }
 
   async function carregarDados() {
@@ -42,7 +48,14 @@ export default function Home() {
       supabase.from('solicitacoes').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('*'),
     ]);
-    if (c.data) setClubes(c.data);
+    if (c.data) {
+      setClubes(c.data);
+      c.data.forEach(async (clube: any) => {
+        const res = await fetch(`/api/brawl?type=clubs&tag=${clube.tag.replace('#', '')}`);
+        const live = await res.json();
+        if (!live.error) setClubesLive((prev) => ({ ...prev, [clube.tag]: live }));
+      });
+    }
     if (e.data) setEventos(e.data);
     if (s.data) setSolicitacoes(s.data);
     if (p.data) setTodosPerfis(p.data);
@@ -60,7 +73,6 @@ export default function Home() {
     setCarregando(true);
     const res = await fetch(`/api/brawl?type=players&tag=${perfil.player_tag.replace('#', '')}`);
     const brawlData = await res.json();
-
     await supabase.from('solicitacoes').insert({
       player_tag: perfil.player_tag,
       player_name: perfil.player_name,
@@ -85,17 +97,20 @@ export default function Home() {
   }
 
   const pct = perfil ? Math.min(100, Math.round((perfil.score_atual / (perfil.score_meta || 1)) * 100)) : 0;
+  const cdnBase = ['https:/', '://brawlify.com'].join('/');
   return (
     <div className="min-h-screen bg-[#070312] text-white font-sans">
       <header className="border-b border-purple-500/30 bg-[#0d061f]/90 sticky top-0 z-10 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-xl font-black tracking-wider text-purple-400">CLUBE NEW INFINITY ⚡</h1>
+        <div className="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-400">
+            CLUBE NEW INFINITY ⚡
+          </h1>
           <nav className="flex flex-wrap gap-2 text-sm font-medium">
             {(['clubes', 'eventos', 'score', 'perfil'] as const).map((aba) => (
               <button
                 key={aba}
                 onClick={() => setAbaAtiva(aba)}
-                className={`px-3.5 py-1.5 rounded-lg capitalize cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-lg capitalize cursor-pointer transition ${
                   abaAtiva === aba ? 'bg-purple-600 text-white font-bold shadow-[0_0_15px_rgba(168,85,247,0.75)]' : 'text-purple-200/70 hover:bg-purple-950/60'
                 }`}
               >
@@ -110,9 +125,10 @@ export default function Home() {
           </nav>
 
           {user ? (
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-purple-300 font-bold">{perfil?.player_name}</span>
-              <button onClick={sair} className="bg-slate-800 px-3 py-1.5 rounded-lg cursor-pointer">Sair</button>
+            <div className="flex items-center gap-3 text-sm bg-[#140a2e] border border-purple-500/40 px-3 py-1.5 rounded-xl">
+              <img src={`${cdnBase}/profile-icons/regular/${iconId}.png`} alt="Avatar" className="w-7 h-7 rounded-lg border border-purple-400/60" />
+              <span className="text-purple-100 font-bold">{perfil?.player_name}</span>
+              <button onClick={sair} className="bg-purple-950 hover:bg-purple-900 text-purple-300 px-2.5 py-1 rounded-lg text-xs cursor-pointer">Sair</button>
             </div>
           ) : (
             <button onClick={() => setModalAuth(true)} className="bg-fuchsia-600 px-4 py-1.5 rounded-lg text-sm font-bold cursor-pointer">
@@ -129,18 +145,56 @@ export default function Home() {
       <main className="max-w-5xl mx-auto px-4 py-8">
         {abaAtiva === 'clubes' && (
           <section className="space-y-6">
-            <h2 className="text-2xl font-bold">Nossos Clubes</h2>
-            <div className="grid md:grid-cols-2 gap-4">
-              {clubes.map((c) => (
-                <div key={c.id} className="bg-[#100826] border border-purple-500/40 p-5 rounded-xl space-y-3">
-                  <div className="flex justify-between">
-                    <div><h3 className="text-lg font-bold text-fuchsia-400">{c.nome}</h3><p className="text-xs text-purple-300/60">{c.tag}</p></div>
-                    <span className="bg-purple-500/20 text-purple-300 px-3 py-1 rounded-full text-xs font-bold">Mín: 🏆 {c.min_trofeus}</span>
+            <div>
+              <h2 className="text-2xl font-extrabold">Nossos Clubes</h2>
+              <p className="text-sm text-purple-300/60">Escolha uma divisão da família New Infinity e envie sua solicitação.</p>
+            </div>
+            <div className="grid md:grid-cols-2 gap-5">
+              {clubes.map((c) => {
+                const live = clubesLive[c.tag] || {};
+                const descLimpa = (live.description || c.descricao || '').replace(/<[^>]*>/g, '');
+                return (
+                  <div key={c.id} className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/40 hover:border-fuchsia-400/70 p-6 rounded-2xl shadow-[0_0_25px_rgba(168,85,247,0.12)] transition flex flex-col justify-between space-y-5">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                          <img src={`${cdnBase}/club-badges/regular/${live.badgeId || 8000000}.png`} alt="Escudo" className="w-12 h-12 object-contain drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
+                          <div>
+                            <h3 className="text-lg font-extrabold text-white tracking-wide">{live.name || c.nome}</h3>
+                            <span className="text-xs font-mono text-purple-300/60 bg-purple-950/60 px-2 py-0.5 rounded">{c.tag}</span>
+                          </div>
+                        </div>
+                        <div className="text-right bg-[#070312] border border-purple-500/30 px-3 py-1.5 rounded-xl">
+                          <p className="text-[10px] uppercase text-purple-300/60">Troféus</p>
+                          <p className="text-sm font-extrabold text-amber-400">🏆 {(live.trophies || 0).toLocaleString('pt-BR')}</p>
+                        </div>
+                      </div>
+
+                      <p className="text-sm text-purple-100/80 leading-relaxed bg-[#070312]/60 p-3 rounded-xl border border-purple-500/20">
+                        {descLimpa || 'Clube oficial da família New Infinity.'}
+                      </p>
+                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                        <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
+                          <p className="text-purple-300/60">Membros</p>
+                          <p className="font-bold text-white mt-0.5">{live.membersCount || '?'}/30</p>
+                        </div>
+                        <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
+                          <p className="text-purple-300/60">Requisito</p>
+                          <p className="font-bold text-fuchsia-400 mt-0.5">🏆 {c.min_trofeus.toLocaleString('pt-BR')}</p>
+                        </div>
+                        <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
+                          <p className="text-purple-300/60">Presidente</p>
+                          <p className="font-bold text-purple-200 mt-0.5 truncate">{live.presidentName || 'Líder'}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button onClick={() => pedirParaEntrar(live.name || c.nome)} className="w-full bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 py-2.5 rounded-xl text-sm font-bold cursor-pointer shadow-[0_0_18px_rgba(168,85,247,0.5)] transition">
+                      + Pedir para Entrar no Clube
+                    </button>
                   </div>
-                  <p className="text-sm text-purple-100/80">{c.descricao}</p>
-                  <button onClick={() => pedirParaEntrar(c.nome)} className="w-full bg-purple-600 py-2 rounded-lg text-sm font-bold cursor-pointer">+ Pedir para Entrar</button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -188,14 +242,17 @@ export default function Home() {
             </form>
             {jogadorBuscado && (
               <div className="bg-[#100826] border border-purple-500/50 p-6 rounded-xl max-w-2xl space-y-4">
-                <div className="flex justify-between border-b border-purple-500/30 pb-4">
-                  <div><h3 className="text-2xl font-extrabold">{jogadorBuscado.name}</h3><p className="text-sm text-purple-300/70">{jogadorBuscado.tag}</p></div>
+                <div className="flex justify-between items-center border-b border-purple-500/30 pb-4">
+                  <div className="flex items-center gap-3">
+                    <img src={`${cdnBase}/profile-icons/regular/${jogadorBuscado.iconId}.png`} alt="Ícone" className="w-12 h-12 rounded-xl border border-purple-400" />
+                    <div><h3 className="text-2xl font-extrabold">{jogadorBuscado.name}</h3><p className="text-sm text-purple-300/70">{jogadorBuscado.tag}</p></div>
+                  </div>
                   <p className="font-bold text-fuchsia-400">{jogadorBuscado.club?.name || 'Sem clube'}</p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                  <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">Troféus</p><p className="font-bold text-fuchsia-400">🏆 {jogadorBuscado.trophies}</p></div>
-                  <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">Recorde</p><p className="font-bold">{jogadorBuscado.highestTrophies}</p></div>
-                  <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">3v3</p><p className="font-bold text-violet-400">{jogadorBuscado['3vs3Victories']}</p></div>
+                  <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">Troféus</p><p className="font-bold text-fuchsia-400">🏆 {jogadorBuscado.trophies?.toLocaleString('pt-BR')}</p></div>
+                  <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">Recorde</p><p className="font-bold">{jogadorBuscado.highestTrophies?.toLocaleString('pt-BR')}</p></div>
+                  <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">3v3</p><p className="font-bold text-violet-400">{jogadorBuscado['3vs3Victories']?.toLocaleString('pt-BR')}</p></div>
                   <div className="bg-[#070312] p-3 rounded-lg"><p className="text-xs text-purple-300/70">Brawlers</p><p className="font-bold text-pink-400">{jogadorBuscado.brawlers?.length}</p></div>
                 </div>
               </div>
