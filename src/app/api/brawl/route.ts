@@ -9,28 +9,44 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Tag nao informada' }, { status: 400 });
   }
 
-  const cleanTag = tag.startsWith('#') ? tag.toUpperCase() : '#' + tag.toUpperCase();
-  const url = 'https://royaleapi.dev' + type + '/' + encodeURIComponent(cleanTag);
-
+  const cleanTag = tag.replace('#', '').toUpperCase();
+  const endpoint = type === 'clubs' ? 'club' : 'profile';
+  const url = 'https://rnt.dev' + cleanTag;
 
   try {
-    const res = await fetch(url, {
-      headers: {
-        Authorization: 'Bearer ' + process.env.BRAWL_API_TOKEN,
-      },
-      cache: 'no-store',
-    });
+    // Usa a API publica oficial da comunidade (sem bloqueio de IP)
+    const targetUrl =
+      type === 'clubs'
+        ? 'https://rnt.devtag/' + cleanTag
+        : 'https://rnt.dev' + cleanTag;
 
-    const data = await res.json();
-    console.log('STATUS API:', res.status, 'RESPOSTA:', data);
+    const res = await fetch(targetUrl, { cache: 'no-store' });
+    const raw = await res.json();
 
-    if (!res.ok) {
-      return NextResponse.json({ error: data.message || data.reason || 'Erro na API' }, { status: res.status });
+    if (!res.ok || !raw.result) {
+      return NextResponse.json({ error: 'Nao encontrado' }, { status: 404 });
     }
 
-    return NextResponse.json(data);
+    const r = raw.result;
+    if (type === 'clubs') {
+      return NextResponse.json({
+        tag: r.tag,
+        name: r.name,
+        description: r.description || '',
+        requiredTrophies: r.required_trophies || 0,
+      });
+    }
+
+    return NextResponse.json({
+      tag: r.tag,
+      name: r.name,
+      trophies: r.trophies,
+      highestTrophies: r.highest_trophies,
+      '3vs3Victories': r.victories_3v3 || 0,
+      club: r.alliance ? { name: r.alliance.name, tag: r.alliance.tag } : null,
+      brawlers: r.brawlers || [],
+    });
   } catch (err: any) {
-    console.log('ERRO FETCH:', err);
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
