@@ -10,15 +10,11 @@ export async function GET(request: Request) {
   }
 
   const cleanTag = tag.replace('#', '').toUpperCase();
-  const endpoint = type === 'clubs' ? 'club' : 'profile';
-  const url = 'https://rnt.dev' + cleanTag;
 
   try {
-    // Usa a API publica oficial da comunidade (sem bloqueio de IP)
-    const targetUrl =
-      type === 'clubs'
-        ? 'https://rnt.devtag/' + cleanTag
-        : 'https://rnt.dev' + cleanTag;
+    const base = ['https:/', 'api.rnt.dev'].join('/');
+    const path = type === 'clubs' ? '/alliances/tag/' : '/profile?tag=';
+    const targetUrl = base + path + cleanTag;
 
     const res = await fetch(targetUrl, { cache: 'no-store' });
     const raw = await res.json();
