@@ -120,20 +120,23 @@ export default function Home() {
   }
 
   async function pedirParaEntrar(clubeNome: string) {
-    if (!perfil) return setModalAuth(true);
-    setCarregando(true);
-    const res = await fetch(`/api/brawl?type=players&tag=${perfil.player_tag.replace('#', '')}`);
-    const brawlData = await res.json();
-    await supabase.from('solicitacoes').insert({
-      player_tag: perfil.player_tag,
-      player_name: perfil.player_name,
-      trofeus: brawlData.trophies || 0,
-      clube_desejado: clubeNome,
-    });
-    alert(`Solicitação enviada para ${clubeNome}!`);
-    carregarDados();
-    setCarregando(false);
+    const meuWhatsapp = '5511927684421'; // <-- TROQUE PELO SEU NUMERO (55 + DDD + NUMERO)
+    const nick = perfil ? ` Meu nick é ${perfil.player_name} (${perfil.player_tag}).` : '';
+    const texto = `Olá, eu gostaria de fazer parte do clube ${clubeNome}!${nick}`;
+    const urlWa = 'https://wa.me/meuWhatsapp?text=' + encodeURIComponent(texto);
+
+    if (perfil) {
+      await supabase.from('solicitacoes').insert({
+        player_tag: perfil.player_tag,
+        player_name: perfil.player_name,
+        trofeus: 0,
+        clube_desejado: clubeNome,
+      });
+    }
+
+    window.open(urlWa, '_blank');
   }
+
 
   async function buscarJogadorDireto(tag: string) {
     setAbaAtiva('perfil');
@@ -380,7 +383,7 @@ export default function Home() {
                       const inicio = samBase[mKey]?.trofeus_inicio ?? m.trophies;
                       const atual = m.trophies || 0;
                       const ganho = atual - inicio;
-                      const pct = inicio > 0 ? Math.max(0, Number(((ganho / inicio) * 100).toFixed(1))) : 0;
+                      const pct = inicio > 0 ? Math.max(0, Number(((ganho / inicio) * 100).toFixed(2))) : 0;
                       return { ...m, inicio, atual, ganho, pct, nivel: getNivelSAM(pct) };
                     })
                     .sort((a: any, b: any) => b.pct - a.pct || b.ganho - a.ganho);
