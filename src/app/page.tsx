@@ -374,7 +374,7 @@ export default function Home() {
                 </span>
               </div>
 
-              <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
+                            <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
                 {clubes.map((c) => {
                   const live = clubesLive[c.tag] || {};
                   const membrosLista = (live.members || [])
@@ -382,13 +382,16 @@ export default function Home() {
                       const mKey = m.tag || `${c.tag}_${m.name}`;
                       const inicio = samBase[mKey]?.trofeus_inicio ?? m.trophies;
                       const atual = m.trophies || 0;
-                      const ganho = atual - inicio;
-                      const pct = inicio > 0 ? Math.max(0, Number(((ganho / inicio) * 100).toFixed(2))) : 0;
+                      const ganho = Math.max(0, atual - inicio);
+                      const pct = ganho <= 2000
+                        ? Number((ganho / 500).toFixed(2))
+                        : Number((4 + ((ganho - 2000) / 800)).toFixed(2));
                       return { ...m, inicio, atual, ganho, pct, nivel: getNivelSAM(pct) };
                     })
                     .sort((a: any, b: any) => b.pct - a.pct || b.ganho - a.ganho);
 
                   return (
+
                     <div key={c.id} className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/40 p-4 sm:p-5 rounded-2xl space-y-4">
                       <div className="flex items-center justify-between border-b border-purple-500/30 pb-3">
                         <div className="flex items-center gap-2.5 min-w-0">
