@@ -8,7 +8,7 @@ export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: 
   const [minTrofeus, setMinTrofeus] = useState('0');
   const [tituloEvento, setTituloEvento] = useState('');
   const [premioEvento, setPremioEvento] = useState('');
-  const [atualizandoMes, setAtualizandoMes] = useState(false);
+  const [sincronizando, setSincronizando] = useState(false);
 
   async function adicionarClube(e: React.FormEvent) {
     e.preventDefault();
@@ -48,30 +48,37 @@ export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: 
     onUpdate();
   }
 
-  async function iniciarNovoMesSAM() {
-    if (!confirm('Isso vai salvar os troféus ATUAIS de todos os membros como base do início do mês (0%). Deseja continuar?')) return;
-    setAtualizandoMes(true);
-    for (const p of perfis) {
-      if (!p.player_tag || p.player_tag.includes('SEM_TAG') || p.player_tag.includes('PENDENTE')) continue;
-      const res = await fetch(`/api/brawl?type=players&tag=${p.player_tag.replace('#', '')}`);
-      const bData = await res.json();
-      if (!bData.error && bData.trophies) {
-        await supabase.from('profiles').update({
-          score_meta: bData.trophies,
-          score_atual: bData.trophies,
-        }).eq('id', p.id);
+  async function iniciarNovoCicloSAM() {
+    if (!confirm('Isso vai zerar o Score de TODOS os membros dos clubes cadastrados e iniciar a contagem de 30 dias a partir de agora (0%). Continuar?')) return;
+    setSincronizando(true);
+    const agora = new Date().toISOString();
+    const registros: any[] = [];
+
+    for (const c of clubes || []) {
+      const res = await fetch(`/api/brawl?type=clubs&tag=${c.tag.replace('#', '')}`);
+      const live = await res.json();
+      if (!live.error && Array.isArray(live.members)) {
+        for (const m of live.members) {
+          const tagLimpa = m.tag || `${c.tag}_${m.name}`;
+          registros.push({
+            player_tag: tagLimpa,
+            player_name: m.name,
+            clube_tag: c.tag,
+            trofeus_inicio: m.trophies || 0,
+            ciclo_inicio: agora,
+          });
+        }
       }
     }
-    setAtualizandoMes(false);
-    onUpdate();
-    alert('Novo mês SAM iniciado com sucesso para todos os membros!');
-  }
 
-  async function editarTrofeusIniciais(id: string, atual: number) {
-    const novoInicio = prompt('Troféus de início do mês deste membro:', String(atual));
-    if (novoInicio === null) return;
-    await supabase.from('profiles').update({ score_meta: Number(novoInicio) || 1000 }).eq('id', id);
+    if (registros.length > 0) {
+      await supabase.from('sam_membros').delete().neq('player_tag', '');
+      await supabase.from('sam_membros').upsert(registros);
+    }
+
+    setSincronizando(false);
     onUpdate();
+    alert(`Ciclo de 30 dias iniciado! ${registros.length} membros registrados a partir de 0%.`);
   }
 
   async function criarEvento(e: React.FormEvent) {
@@ -92,6 +99,22 @@ export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: 
   return (
     <section className="space-y-6">
       <h2 className="text-xl sm:text-2xl font-bold text-fuchsia-400">Painel da Presidente</h2>
+
+      <div className="bg-[#100826] border border-purple-500/40 p-4 sm:p-5 rounded-xl space-y-3">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h3 className="font-bold text-white">Controle do Score Mensal (SAM - 30 Dias)</h3>
+            <p className="text-xs text-purple-300/70">Grava os troféus atuais de todos os membros dos clubes como ponto de partida (0%) por 30 dias.</p>
+          </div>
+          <button
+            onClick={iniciarNovoCicloSAM}
+            disabled={sincronizando}
+            className="bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer shadow-[0_0_15px_rgba(168,85,247,0.4)]"
+          >
+            {sincronizando ? 'Gravando membros...' : '🔄 Iniciar / Zerar Ciclo SAM Agora'}
+          </button>
+        </div>
+      </div>
 
       <div className="bg-[#100826] border border-purple-500/40 p-4 sm:p-5 rounded-xl space-y-4">
         <h3 className="font-bold">Gerenciar Clubes</h3>
@@ -114,29 +137,6 @@ export function AdminPanel({ clubes, eventos, perfis, solicitacoes, onUpdate }: 
               <button onClick={() => editarClube(c)} className="bg-purple-600/30 border border-purple-500/50 text-purple-200 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Editar</button>
               <button onClick={() => excluirClube(c.id, c.nome)} className="bg-red-600/30 border border-red-500/50 text-red-300 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Excluir</button>
             </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="bg-[#100826] border border-purple-500/40 p-4 sm:p-5 rounded-xl space-y-3">
-        <div className="flex flex-wrap justify-between items-center gap-2">
-          <div>
-            <h3 className="font-bold">Score de Atividade Mensal (SAM)</h3>
-            <p className="text-xs text-purple-300/60">Base de troféus de início do mês de cada membro</p>
-          </div>
-          <button
-            onClick={iniciarNovoMesSAM}
-            disabled={atualizandoMes}
-            className="bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
-          >
-            {atualizandoMes ? 'Sincronizando...' : '🔄 Iniciar Novo Mês'}
-          </button>
-        </div>
-
-        {perfis.map((p: any) => (
-          <div key={p.id} className="flex justify-between items-center gap-2 bg-[#070312] p-3 rounded-lg text-xs sm:text-sm">
-            <span className="truncate"><b>{p.player_name}</b> ({p.player_tag}) • Início: 🏆 {(p.score_meta || 0).toLocaleString('pt-BR')}</span>
-            <button onClick={() => editarTrofeusIniciais(p.id, p.score_meta)} className="bg-purple-600/40 border border-purple-500/50 px-2.5 py-1 rounded text-xs font-bold cursor-pointer shrink-0">Ajustar Início</button>
           </div>
         ))}
       </div>

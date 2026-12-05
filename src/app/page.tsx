@@ -9,11 +9,12 @@ export default function Home() {
   const [user, setUser] = useState<any>(null);
   const [perfil, setPerfil] = useState<any>(null);
   const [iconId, setIconId] = useState<number>(28000000);
-  const [trofeusAtuaisUsuario, setTrofeusAtuaisUsuario] = useState<number>(0);
   const [modalAuth, setModalAuth] = useState(false);
 
   const [clubes, setClubes] = useState<any[]>([]);
   const [clubesLive, setClubesLive] = useState<Record<string, any>>({});
+  const [samBase, setSamBase] = useState<Record<string, any>>({});
+  const [diasCiclo, setDiasCiclo] = useState<number>(0);
   const [clubeMembrosAberto, setClubeMembrosAberto] = useState<any>(null);
 
   const [eventos, setEventos] = useState<any[]>([]);
@@ -41,29 +42,69 @@ export default function Home() {
       const res = await fetch(`/api/brawl?type=players&tag=${data.player_tag.replace('#', '')}`);
       const bData = await res.json();
       if (bData.iconId) setIconId(bData.iconId);
-      if (bData.trophies) {
-        setTrofeusAtuaisUsuario(bData.trophies);
-        if (!data.score_meta || data.score_meta <= 100) {
-          await supabase.from('profiles').update({ score_meta: bData.trophies }).eq('id', userId);
-          setPerfil({ ...data, score_meta: bData.trophies });
-        }
-      }
     }
   }
 
   async function carregarDados() {
-    const [c, e, s, p] = await Promise.all([
+    const [c, e, s, p, sam] = await Promise.all([
       supabase.from('clubes').select('*'),
       supabase.from('eventos').select('*').order('created_at', { ascending: false }),
       supabase.from('solicitacoes').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('*'),
+      supabase.from('sam_membros').select('*'),
     ]);
+
+    const mapaSam: Record<string, any> = {};
+    let passou30Dias = false;
+
+    if (sam.data && sam.data.length > 0) {
+      const inicioMs = new Date(sam.data[0].ciclo_inicio).getTime();
+      const diffDias = Math.floor((Date.now() - inicioMs) / (1000 * 60 * 60 * 24));
+      setDiasCiclo(diffDias);
+      if (diffDias >= 30) passou30Dias = true;
+
+      for (const row of sam.data) {
+        mapaSam[row.player_tag] = row;
+      }
+      setSamBase(mapaSam);
+    }
+
     if (c.data) {
       setClubes(c.data);
       c.data.forEach(async (clube: any) => {
         const res = await fetch(`/api/brawl?type=clubs&tag=${clube.tag.replace('#', '')}`);
         const live = await res.json();
-        if (!live.error) setClubesLive((prev) => ({ ...prev, [clube.tag]: live }));
+        if (!live.error) {
+          setClubesLive((prev) => ({ ...prev, [clube.tag]: live }));
+
+          if (Array.isArray(live.members) && live.members.length > 0) {
+            const novosOuReset: any[] = [];
+            const agora = new Date().toISOString();
+
+            for (const m of live.members) {
+              const mKey = m.tag || `${clube.tag}_${m.name}`;
+              if (passou30Dias || !mapaSam[mKey]) {
+                novosOuReset.push({
+                  player_tag: mKey,
+                  player_name: m.name,
+                  clube_tag: clube.tag,
+                  trofeus_inicio: m.trophies || 0,
+                  ciclo_inicio: agora,
+                });
+              }
+            }
+
+            if (novosOuReset.length > 0) {
+              await supabase.from('sam_membros').upsert(novosOuReset);
+              setSamBase((prev) => {
+                const copia = { ...prev };
+                for (const item of novosOuReset) copia[item.player_tag] = item;
+                return copia;
+              });
+              if (passou30Dias) setDiasCiclo(0);
+            }
+          }
+        }
       });
     }
     if (e.data) setEventos(e.data);
@@ -112,8 +153,8 @@ export default function Home() {
     buscarJogadorDireto(tagBusca);
   }
 
-  const cdnBase = 'https://cdn.brawlify.com';
-  return (
+  const cdnBase = 'https://' + 'cdn.brawlify.com';
+    return (
     <div className="min-h-screen bg-[#070312] text-white font-sans pb-10">
       <header className="border-b border-purple-500/30 bg-[#0d061f]/95 sticky top-0 z-20 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-3">
@@ -306,101 +347,97 @@ export default function Home() {
           </section>
         )}
         {abaAtiva === 'score' && (() => {
-          const trofeusInicio = perfil?.score_meta > 100 ? perfil.score_meta : trofeusAtuaisUsuario;
-          const trofeusAgora = trofeusAtuaisUsuario || trofeusInicio;
-          const ganho = trofeusAgora - trofeusInicio;
-          const samPct = trofeusInicio > 0 ? Math.max(0, Number(((ganho / trofeusInicio) * 100).toFixed(1))) : 0;
-
           const getNivelSAM = (p: number) => {
-            if (p >= 14) return { icon: '💠', nome: 'Pro Master', status: 'Atividade Extrema', cor: 'text-cyan-300', risco: false };
-            if (p >= 11) return { icon: '⚜️', nome: 'Pro Elite', status: 'Atividade Extrema', cor: 'text-fuchsia-400', risco: false };
-            if (p >= 9) return { icon: '👑', nome: 'Elite', status: 'Comprometedor', cor: 'text-amber-300', risco: false };
-            if (p >= 7) return { icon: '🔴', nome: 'Mestre', status: 'Alta Atividade', cor: 'text-red-400', risco: false };
-            if (p >= 5) return { icon: '🟢', nome: 'Dima', status: 'Atividade Mediana', cor: 'text-emerald-400', risco: false };
-            if (p >= 3) return { icon: '🟡', nome: 'Ouro', status: 'Atividade Moderada', cor: 'text-yellow-400', risco: false };
-            return { icon: '🟤', nome: 'Bronze', status: 'Baixa Atividade', cor: 'text-amber-600', risco: true };
+            if (p >= 14) return { icon: '💠', nome: 'Pro Master', status: 'Atividade Extrema', cor: 'text-cyan-300' };
+            if (p >= 11) return { icon: '⚜️', nome: 'Pro Elite', status: 'Atividade Extrema', cor: 'text-fuchsia-400' };
+            if (p >= 9) return { icon: '👑', nome: 'Elite', status: 'Comprometedor', cor: 'text-amber-300' };
+            if (p >= 7) return { icon: '🔴', nome: 'Mestre', status: 'Alta Atividade', cor: 'text-red-400' };
+            if (p >= 5) return { icon: '🟢', nome: 'Dima', status: 'Atividade Mediana', cor: 'text-emerald-400' };
+            if (p >= 3) return { icon: '🟡', nome: 'Ouro', status: 'Atividade Moderada', cor: 'text-yellow-400' };
+            return { icon: '🟤', nome: 'Bronze', status: 'Risco Ban', cor: 'text-amber-500' };
           };
 
-          const nivel = getNivelSAM(samPct);
-          const barraWidth = Math.min(100, Math.round((samPct / 14) * 100));
-
           return (
-            <section className="space-y-5 max-w-2xl">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold">Score de Atividade Mensal (SAM)</h2>
-                <p className="text-xs sm:text-sm text-purple-300/70 mt-1">
-                  ♾️ Comunidade New | Infinity 🎩 — Mede a porcentagem de evolução dos seus troféus ao longo do mês.
-                </p>
+            <section className="space-y-5">
+              <div className="flex flex-wrap justify-between items-end gap-2">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold">Score de Atividade Mensal (SAM)</h2>
+                  <p className="text-xs sm:text-sm text-purple-300/70 mt-1">
+                    ♾️ Comunidade New | Infinity 🎩 — Evolução mensal automática de todos os membros (reinicia a cada 30 dias).
+                  </p>
+                </div>
+                <span className="bg-purple-950 border border-purple-500/40 text-purple-200 px-3 py-1 rounded-lg text-xs font-bold">
+                  ⏳ Ciclo: Dia {diasCiclo} de 30
+                </span>
               </div>
 
-              {!perfil ? (
-                <div className="bg-[#100826] border border-purple-500/40 p-5 rounded-xl text-sm text-purple-200/80">
-                  Faça login com a sua TAG para acompanhar sua evolução mensal e patente SAM em tempo real.
-                </div>
-              ) : (
-                <div className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/50 p-5 sm:p-6 rounded-2xl space-y-5 shadow-[0_0_25px_rgba(168,85,247,0.15)]">
-                  <div className="flex flex-wrap justify-between items-center gap-3 border-b border-purple-500/30 pb-4">
-                    <div>
-                      <p className="text-xs text-purple-300/60">{perfil.player_name} ({perfil.player_tag})</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-2xl">{nivel.icon}</span>
-                        <div>
-                          <p className={`text-lg sm:text-xl font-extrabold ${nivel.cor}`}>{nivel.nome}</p>
-                          <p className="text-xs text-purple-200/80">{nivel.status}</p>
+              <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
+                {clubes.map((c) => {
+                  const live = clubesLive[c.tag] || {};
+                  const membrosLista = (live.members || [])
+                    .map((m: any) => {
+                      const mKey = m.tag || `${c.tag}_${m.name}`;
+                      const inicio = samBase[mKey]?.trofeus_inicio ?? m.trophies;
+                      const atual = m.trophies || 0;
+                      const ganho = atual - inicio;
+                      const pct = inicio > 0 ? Math.max(0, Number(((ganho / inicio) * 100).toFixed(1))) : 0;
+                      return { ...m, inicio, atual, ganho, pct, nivel: getNivelSAM(pct) };
+                    })
+                    .sort((a: any, b: any) => b.pct - a.pct || b.ganho - a.ganho);
+
+                  return (
+                    <div key={c.id} className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/40 p-4 sm:p-5 rounded-2xl space-y-4">
+                      <div className="flex items-center justify-between border-b border-purple-500/30 pb-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img src={`${cdnBase}/club-badges/regular/${live.badgeId || 8000000}.png`} alt="Escudo" className="w-9 h-9 object-contain shrink-0" />
+                          <div className="min-w-0">
+                            <h3 className="text-base font-extrabold text-white truncate">{live.name || c.nome}</h3>
+                            <p className="text-[11px] text-purple-300/60">{membrosLista.length} membros monitorados</p>
+                          </div>
                         </div>
+                        <span className="text-[11px] font-mono text-purple-300/60 bg-purple-950/60 px-2 py-0.5 rounded">{c.tag}</span>
+                      </div>
+
+                      <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                        {membrosLista.length === 0 ? (
+                          <p className="text-xs text-purple-300/60 py-4 text-center">Carregando membros...</p>
+                        ) : (
+                          membrosLista.map((m: any, idx: number) => (
+                            <div key={m.tag || idx} className="flex items-center justify-between gap-2 bg-[#070312] border border-purple-500/20 p-2.5 rounded-xl">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[11px] font-mono text-purple-400 w-5 shrink-0">#{idx + 1}</span>
+                                <img src={`${cdnBase}/profile-icons/regular/${m.iconId}.png`} alt="Avatar" className="w-8 h-8 rounded-lg border border-purple-500/30 shrink-0" />
+                                <div className="min-w-0">
+                                  <p className="text-xs sm:text-sm font-bold text-white truncate">{m.name}</p>
+                                  <p className="text-[10px] text-purple-300/60">
+                                    Início: {m.inicio.toLocaleString('pt-BR')} • {m.ganho >= 0 ? `+${m.ganho.toLocaleString('pt-BR')}` : m.ganho.toLocaleString('pt-BR')}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                <p className="text-xs sm:text-sm font-black text-fuchsia-400">{m.pct}%</p>
+                                <p className={`text-[10px] font-bold ${m.nivel.cor}`}>
+                                  {m.nivel.icon} {m.nivel.nome}
+                                </p>
+                              </div>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <span className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-400">
-                        {samPct}%
-                      </span>
-                      <p className="text-[11px] text-purple-300/60">Crescimento Mensal</p>
-                    </div>
-                  </div>
-
-                  {nivel.risco && (
-                    <div className="bg-red-950/50 border border-red-500/50 text-red-200 p-3 rounded-xl text-xs leading-relaxed">
-                      ⚠️ <b>Alerta de Inatividade:</b> Taxas entre 0% e 2% (Bronze) indicam baixa atividade e podem gerar risco de banimento do clube. Suba troféus para alcançar pelo menos <b>3% (Ouro)</b>!
-                    </div>
-                  )}
-
-                  <div>
-                    <div className="flex justify-between text-xs text-purple-300/70 mb-1.5">
-                      <span>Progresso até Pro Master (14%+)</span>
-                      <span>{ganho >= 0 ? `+${ganho.toLocaleString('pt-BR')}` : ganho.toLocaleString('pt-BR')} troféus no mês</span>
-                    </div>
-                    <div className="w-full bg-[#070312] h-3.5 rounded-full overflow-hidden p-0.5 border border-purple-500/30">
-                      <div className="bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-400 h-full rounded-full transition-all duration-500" style={{ width: `${barraWidth}%` }} />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
-                      <p className="text-purple-300/60">Início do Mês</p>
-                      <p className="font-bold text-white mt-0.5">🏆 {trofeusInicio.toLocaleString('pt-BR')}</p>
-                    </div>
-                    <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
-                      <p className="text-purple-300/60">Troféus Atuais</p>
-                      <p className="font-bold text-amber-400 mt-0.5">🏆 {trofeusAgora.toLocaleString('pt-BR')}</p>
-                    </div>
-                    <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
-                      <p className="text-purple-300/60">Saldo Mensal</p>
-                      <p className={`font-bold mt-0.5 ${ganho >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {ganho >= 0 ? `+${ganho.toLocaleString('pt-BR')}` : ganho.toLocaleString('pt-BR')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
+                  );
+                })}
+              </div>
               <div className="bg-[#100826] border border-purple-500/40 p-4 sm:p-5 rounded-2xl space-y-3">
                 <h3 className="text-sm sm:text-base font-bold text-fuchsia-400">Tabela Oficial de Níveis SAM</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟤 <b>Bronze</b> (0% – 2%)</span><span className="text-red-400">Baixa Atividade</span></div>
-                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟡 <b>Ouro</b> (3% – 4%)</span><span className="text-yellow-300">Atividade Moderada</span></div>
-                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟢 <b>Dima</b> (5% – 6%)</span><span className="text-emerald-400">Atividade Mediana</span></div>
-                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🔴 <b>Mestre</b> (7% – 8%)</span><span className="text-red-400">Alta Atividade</span></div>
-                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>👑 <b>Elite</b> (9% – 10%)</span><span className="text-amber-300">Comprometedor</span></div>
-                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>⚜️ <b>Pro Elite</b> (11% – 13%)</span><span className="text-fuchsia-400">Atividade Extrema</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟤 <b>Bronze</b> (0–2%)</span><span className="text-red-400">Baixa Ativ.</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟡 <b>Ouro</b> (3–4%)</span><span className="text-yellow-300">Moderada</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟢 <b>Dima</b> (5–6%)</span><span className="text-emerald-400">Mediana</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🔴 <b>Mestre</b> (7–8%)</span><span className="text-red-400">Alta Ativ.</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>👑 <b>Elite</b> (9–10%)</span><span className="text-amber-300">Compromet.</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>⚜️ <b>Pro Elite</b> (11–13%)</span><span className="text-fuchsia-400">Extrema</span></div>
                   <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between sm:col-span-2"><span>💠 <b>Pro Master</b> (14%+)</span><span className="text-cyan-300">Atividade Extrema</span></div>
                 </div>
               </div>
