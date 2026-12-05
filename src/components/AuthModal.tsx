@@ -44,6 +44,8 @@ export function AuthModal({ onClose, onSuccess }: { onClose: () => void; onSucce
           player_tag: brawlData.tag,
           player_name: brawlData.name,
           role: 'membro',
+          score_meta: brawlData.trophies || 1000,
+          score_atual: brawlData.trophies || 1000,
         });
         onSuccess(data.user);
         onClose();

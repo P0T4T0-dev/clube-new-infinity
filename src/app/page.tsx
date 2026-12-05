@@ -9,6 +9,7 @@ export default function Home() {
   const [user, setUser] = useState<any>(null);
   const [perfil, setPerfil] = useState<any>(null);
   const [iconId, setIconId] = useState<number>(28000000);
+  const [trofeusAtuaisUsuario, setTrofeusAtuaisUsuario] = useState<number>(0);
   const [modalAuth, setModalAuth] = useState(false);
 
   const [clubes, setClubes] = useState<any[]>([]);
@@ -40,6 +41,13 @@ export default function Home() {
       const res = await fetch(`/api/brawl?type=players&tag=${data.player_tag.replace('#', '')}`);
       const bData = await res.json();
       if (bData.iconId) setIconId(bData.iconId);
+      if (bData.trophies) {
+        setTrofeusAtuaisUsuario(bData.trophies);
+        if (!data.score_meta || data.score_meta <= 100) {
+          await supabase.from('profiles').update({ score_meta: bData.trophies }).eq('id', userId);
+          setPerfil({ ...data, score_meta: bData.trophies });
+        }
+      }
     }
   }
 
@@ -104,7 +112,6 @@ export default function Home() {
     buscarJogadorDireto(tagBusca);
   }
 
-  const pct = perfil ? Math.min(100, Math.round((perfil.score_atual / (perfil.score_meta || 1)) * 100)) : 0;
   const cdnBase = 'https://cdn.brawlify.com';
   return (
     <div className="min-h-screen bg-[#070312] text-white font-sans pb-10">
@@ -282,6 +289,7 @@ export default function Home() {
             </div>
           </section>
         )}
+
         {abaAtiva === 'eventos' && (
           <section className="space-y-4">
             <h2 className="text-xl sm:text-2xl font-bold">Eventos & Ganhadores</h2>
@@ -297,24 +305,108 @@ export default function Home() {
             </div>
           </section>
         )}
+        {abaAtiva === 'score' && (() => {
+          const trofeusInicio = perfil?.score_meta > 100 ? perfil.score_meta : trofeusAtuaisUsuario;
+          const trofeusAgora = trofeusAtuaisUsuario || trofeusInicio;
+          const ganho = trofeusAgora - trofeusInicio;
+          const samPct = trofeusInicio > 0 ? Math.max(0, Number(((ganho / trofeusInicio) * 100).toFixed(1))) : 0;
 
-        {abaAtiva === 'score' && (
-          <section className="space-y-4">
-            <h2 className="text-xl sm:text-2xl font-bold">Meu Score no Clube</h2>
-            {!perfil ? <p className="text-sm text-purple-300/70">Faça login para ver sua porcentagem.</p> : (
-              <div className="bg-[#100826] border border-purple-500/40 p-5 sm:p-6 rounded-xl max-w-md">
-                <p className="text-xs sm:text-sm text-purple-200/70">{perfil.player_name} ({perfil.player_tag})</p>
-                <div className="flex justify-between items-end mt-3 mb-2">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-fuchsia-400">{pct}%</span>
-                  <span className="text-xs sm:text-sm text-purple-300/70">{perfil.score_atual} / {perfil.score_meta} pts</span>
+          const getNivelSAM = (p: number) => {
+            if (p >= 14) return { icon: '💠', nome: 'Pro Master', status: 'Atividade Extrema', cor: 'text-cyan-300', risco: false };
+            if (p >= 11) return { icon: '⚜️', nome: 'Pro Elite', status: 'Atividade Extrema', cor: 'text-fuchsia-400', risco: false };
+            if (p >= 9) return { icon: '👑', nome: 'Elite', status: 'Comprometedor', cor: 'text-amber-300', risco: false };
+            if (p >= 7) return { icon: '🔴', nome: 'Mestre', status: 'Alta Atividade', cor: 'text-red-400', risco: false };
+            if (p >= 5) return { icon: '🟢', nome: 'Dima', status: 'Atividade Mediana', cor: 'text-emerald-400', risco: false };
+            if (p >= 3) return { icon: '🟡', nome: 'Ouro', status: 'Atividade Moderada', cor: 'text-yellow-400', risco: false };
+            return { icon: '🟤', nome: 'Bronze', status: 'Baixa Atividade', cor: 'text-amber-600', risco: true };
+          };
+
+          const nivel = getNivelSAM(samPct);
+          const barraWidth = Math.min(100, Math.round((samPct / 14) * 100));
+
+          return (
+            <section className="space-y-5 max-w-2xl">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-extrabold">Score de Atividade Mensal (SAM)</h2>
+                <p className="text-xs sm:text-sm text-purple-300/70 mt-1">
+                  ♾️ Comunidade New | Infinity 🎩 — Mede a porcentagem de evolução dos seus troféus ao longo do mês.
+                </p>
+              </div>
+
+              {!perfil ? (
+                <div className="bg-[#100826] border border-purple-500/40 p-5 rounded-xl text-sm text-purple-200/80">
+                  Faça login com a sua TAG para acompanhar sua evolução mensal e patente SAM em tempo real.
                 </div>
-                <div className="w-full bg-[#070312] h-3 rounded-full overflow-hidden p-0.5">
-                  <div className="bg-gradient-to-r from-purple-600 to-fuchsia-500 h-full rounded-full" style={{ width: `${pct}%` }} />
+              ) : (
+                <div className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/50 p-5 sm:p-6 rounded-2xl space-y-5 shadow-[0_0_25px_rgba(168,85,247,0.15)]">
+                  <div className="flex flex-wrap justify-between items-center gap-3 border-b border-purple-500/30 pb-4">
+                    <div>
+                      <p className="text-xs text-purple-300/60">{perfil.player_name} ({perfil.player_tag})</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-2xl">{nivel.icon}</span>
+                        <div>
+                          <p className={`text-lg sm:text-xl font-extrabold ${nivel.cor}`}>{nivel.nome}</p>
+                          <p className="text-xs text-purple-200/80">{nivel.status}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-fuchsia-400">
+                        {samPct}%
+                      </span>
+                      <p className="text-[11px] text-purple-300/60">Crescimento Mensal</p>
+                    </div>
+                  </div>
+
+                  {nivel.risco && (
+                    <div className="bg-red-950/50 border border-red-500/50 text-red-200 p-3 rounded-xl text-xs leading-relaxed">
+                      ⚠️ <b>Alerta de Inatividade:</b> Taxas entre 0% e 2% (Bronze) indicam baixa atividade e podem gerar risco de banimento do clube. Suba troféus para alcançar pelo menos <b>3% (Ouro)</b>!
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="flex justify-between text-xs text-purple-300/70 mb-1.5">
+                      <span>Progresso até Pro Master (14%+)</span>
+                      <span>{ganho >= 0 ? `+${ganho.toLocaleString('pt-BR')}` : ganho.toLocaleString('pt-BR')} troféus no mês</span>
+                    </div>
+                    <div className="w-full bg-[#070312] h-3.5 rounded-full overflow-hidden p-0.5 border border-purple-500/30">
+                      <div className="bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-400 h-full rounded-full transition-all duration-500" style={{ width: `${barraWidth}%` }} />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
+                      <p className="text-purple-300/60">Início do Mês</p>
+                      <p className="font-bold text-white mt-0.5">🏆 {trofeusInicio.toLocaleString('pt-BR')}</p>
+                    </div>
+                    <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
+                      <p className="text-purple-300/60">Troféus Atuais</p>
+                      <p className="font-bold text-amber-400 mt-0.5">🏆 {trofeusAgora.toLocaleString('pt-BR')}</p>
+                    </div>
+                    <div className="bg-[#070312] p-2.5 rounded-xl border border-purple-500/20">
+                      <p className="text-purple-300/60">Saldo Mensal</p>
+                      <p className={`font-bold mt-0.5 ${ganho >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {ganho >= 0 ? `+${ganho.toLocaleString('pt-BR')}` : ganho.toLocaleString('pt-BR')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="bg-[#100826] border border-purple-500/40 p-4 sm:p-5 rounded-2xl space-y-3">
+                <h3 className="text-sm sm:text-base font-bold text-fuchsia-400">Tabela Oficial de Níveis SAM</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟤 <b>Bronze</b> (0% – 2%)</span><span className="text-red-400">Baixa Atividade</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟡 <b>Ouro</b> (3% – 4%)</span><span className="text-yellow-300">Atividade Moderada</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🟢 <b>Dima</b> (5% – 6%)</span><span className="text-emerald-400">Atividade Mediana</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>🔴 <b>Mestre</b> (7% – 8%)</span><span className="text-red-400">Alta Atividade</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>👑 <b>Elite</b> (9% – 10%)</span><span className="text-amber-300">Comprometedor</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between"><span>⚜️ <b>Pro Elite</b> (11% – 13%)</span><span className="text-fuchsia-400">Atividade Extrema</span></div>
+                  <div className="bg-[#070312] p-2.5 rounded-lg flex justify-between sm:col-span-2"><span>💠 <b>Pro Master</b> (14%+)</span><span className="text-cyan-300">Atividade Extrema</span></div>
                 </div>
               </div>
-            )}
-          </section>
-        )}
+            </section>
+          );
+        })()}
 
         {abaAtiva === 'perfil' && (
           <section className="space-y-5">
