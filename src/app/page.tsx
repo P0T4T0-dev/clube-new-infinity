@@ -373,8 +373,7 @@ export default function Home() {
                   ⏳ Ciclo: Dia {diasCiclo} de 30
                 </span>
               </div>
-
-                            <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
+              <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
                 {clubes.map((c) => {
                   const live = clubesLive[c.tag] || {};
                   const membrosLista = (live.members || [])
@@ -384,14 +383,13 @@ export default function Home() {
                       const atual = m.trophies || 0;
                       const ganho = Math.max(0, atual - inicio);
                       const pct = ganho <= 2000
-                        ? Number((ganho / 500).toFixed(2))
-                        : Number((4 + ((ganho - 2000) / 800)).toFixed(2));
+                        ? Number((ganho / 1000).toFixed(2))
+                        : Number((2 + ((ganho - 2000) / (23000 / 12))).toFixed(2));
                       return { ...m, inicio, atual, ganho, pct, nivel: getNivelSAM(pct) };
                     })
                     .sort((a: any, b: any) => b.pct - a.pct || b.ganho - a.ganho);
 
                   return (
-
                     <div key={c.id} className="bg-gradient-to-b from-[#13092b] to-[#0c051c] border border-purple-500/40 p-4 sm:p-5 rounded-2xl space-y-4">
                       <div className="flex items-center justify-between border-b border-purple-500/30 pb-3">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -404,7 +402,7 @@ export default function Home() {
                         <span className="text-[11px] font-mono text-purple-300/60 bg-purple-950/60 px-2 py-0.5 rounded">{c.tag}</span>
                       </div>
 
-                      <div className="space-y-2 max-h-[460px] overflow-y-auto pr-1">
+                      <div className="space-y-1.5 max-h-[250px] overflow-y-auto pr-1">
                         {membrosLista.length === 0 ? (
                           <p className="text-xs text-purple-300/60 py-4 text-center">Carregando membros...</p>
                         ) : (
