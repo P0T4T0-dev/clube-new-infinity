@@ -123,7 +123,7 @@ export default function Home() {
     const meuWhatsapp = '5511927684421'; // <-- TROQUE PELO SEU NUMERO (55 + DDD + NUMERO)
     const nick = perfil ? ` Meu nick é ${perfil.player_name} (${perfil.player_tag}).` : '';
     const texto = `Olá, eu gostaria de fazer parte do clube ${clubeNome}!${nick}`;
-    const urlWa = 'https://wa.me/meuWhatsapp?text=' + encodeURIComponent(texto);
+    const urlWa = 'https://wa.me/' + meuWhatsapp + '?text=' + encodeURIComponent(texto);
 
     if (perfil) {
       await supabase.from('solicitacoes').insert({
@@ -156,7 +156,7 @@ export default function Home() {
     buscarJogadorDireto(tagBusca);
   }
 
-  const cdnBase = 'https://' + 'cdn.brawlify.com';
+  const cdnBase = 'https://cdn.brawlify.com';
     return (
     <div className="min-h-screen bg-[#070312] text-white font-sans pb-10">
       <header className="border-b border-purple-500/30 bg-[#0d061f]/95 sticky top-0 z-20 backdrop-blur-md">
